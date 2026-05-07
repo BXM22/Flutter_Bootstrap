@@ -1,16 +1,36 @@
 import 'dart:math' as math;
 
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/muscle_group.dart';
+import '../models/workout.dart';
 import '../providers/insights_provider.dart';
+import '../providers/workout_provider.dart';
 import '../services/fatigue_engine.dart';
 import '../services/health_sync_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/glass_card.dart';
+import '../widgets/performance_header.dart';
 import '../widgets/recovery_card.dart';
+
+List<Workout> _mergeWorkouts(List<Workout> remote, List<Workout> local) {
+  if (local.isEmpty) return remote;
+  if (remote.isEmpty) return local;
+  final map = <String, Workout>{for (final w in remote) w.id: w};
+  for (final w in local) {
+    final existing = map[w.id];
+    if (existing == null) {
+      map[w.id] = w;
+    } else if (!existing.completed && w.completed) {
+      map[w.id] = w;
+    } else if (existing.completed == w.completed && w.date.isAfter(existing.date)) {
+      map[w.id] = w;
+    }
+  }
+  final list = map.values.toList()..sort((a, b) => b.date.compareTo(a.date));
+  return list;
+}
 
 class RecoveryScreen extends ConsumerWidget {
   const RecoveryScreen({super.key});
@@ -20,9 +40,15 @@ class RecoveryScreen extends ConsumerWidget {
     final snap = ref.watch(fatigueSnapshotProvider);
     final rec = ref.watch(recommendationProvider);
     final weekly = ref.watch(weeklySummaryProvider);
+    final local = ref.watch(localWorkoutsProvider);
 
     final scheme = Theme.of(context).colorScheme;
     final bottomPad = MediaQuery.paddingOf(context).bottom + 120;
+
+    final remote =
+        ref.watch(workoutsStreamProvider).valueOrNull ?? const <Workout>[];
+    final allWorkouts = _mergeWorkouts(remote, local);
+    final completedCount = allWorkouts.where((w) => w.completed).length;
 
     final recoveryScore = snap.recoveryScore.clamp(0, 100).toDouble();
     final status = _recoveryStatus(recoveryScore);
@@ -37,12 +63,51 @@ class RecoveryScreen extends ConsumerWidget {
       backgroundColor: kPerfBackground,
       body: Column(
         children: [
-          const _RecoveryHeader(),
+          PerformanceHeader(
+            title: 'PERFORMANCE',
+            leading: const PerformanceAvatar(),
+            trailing: IconButton(
+              onPressed: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Notifications coming soon')),
+                );
+              },
+              icon: const Icon(Icons.notifications_outlined),
+              color: Colors.white.withValues(alpha: 0.6),
+              tooltip: 'Notifications',
+            ),
+          ),
           Expanded(
             child: ListView(
               padding: EdgeInsets.fromLTRB(20, 16, 20, bottomPad),
               children: [
-                _GlassCard(
+                if (completedCount == 0)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: GlassCard(
+                      borderRadius: 16,
+                      padding: const EdgeInsets.all(16),
+                      tint: Colors.white.withValues(alpha: 0.03),
+                      child: Row(
+                        children: [
+                          Icon(Icons.info_outline,
+                              color: kPerfOnSurfaceVariant),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'Log and finish a workout to unlock recovery and trends.',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.copyWith(color: kPerfOnSurfaceVariant),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                GlassCard(
+                  borderRadius: 16,
                   padding: const EdgeInsets.all(24),
                   child: Column(
                     children: [
@@ -50,10 +115,11 @@ class RecoveryScreen extends ConsumerWidget {
                         alignment: Alignment.topRight,
                         child: Text(
                           'Live Bio-Sync',
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                color: scheme.primary.withValues(alpha: 0.4),
-                                letterSpacing: 2,
-                              ),
+                          style:
+                              Theme.of(context).textTheme.labelSmall?.copyWith(
+                                    color: scheme.primary.withValues(alpha: 0.4),
+                                    letterSpacing: 2,
+                                  ),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -109,8 +175,9 @@ class RecoveryScreen extends ConsumerWidget {
                   },
                 ),
                 const SizedBox(height: 16),
-                _GlassCard(
+                GlassCard(
                   padding: const EdgeInsets.all(16),
+                  borderRadius: 16,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -227,8 +294,9 @@ class RecoveryScreen extends ConsumerWidget {
                   severity: rec.severity,
                 ),
                 const SizedBox(height: 16),
-                _GlassCard(
+                GlassCard(
                   padding: const EdgeInsets.all(16),
+                  borderRadius: 16,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -310,8 +378,9 @@ class RecoveryScreen extends ConsumerWidget {
     final chest = scoreFor(MuscleGroup.chest);
     final back = scoreFor(MuscleGroup.back);
 
-    return _GlassCard(
+    return GlassCard(
       padding: const EdgeInsets.all(16),
+      borderRadius: 16,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -362,8 +431,9 @@ class RecoveryScreen extends ConsumerWidget {
     required double sleepHours,
   }) {
     final scheme = Theme.of(context).colorScheme;
-    return _GlassCard(
+    return GlassCard(
       padding: const EdgeInsets.all(16),
+      borderRadius: 16,
       tint: scheme.primary.withValues(alpha: 0.04),
       borderColor: scheme.primary.withValues(alpha: 0.20),
       child: Column(
@@ -419,98 +489,6 @@ class RecoveryScreen extends ConsumerWidget {
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _RecoveryHeader extends StatelessWidget {
-  const _RecoveryHeader();
-
-  static const _kAvatarUrl =
-      'https://lh3.googleusercontent.com/aida-public/AB6AXuAPOoW1LLfDjOIJv7dZ3n9M9NTaQ9NF0ZEmAqFeRQ9GQ6iwHTk8uNp4f1QeXrJZfeyNZ-5tsJyP8pBA4mP1tz8_29yNG-OpBrTc7ZHmy9Gk81atqzrK0yIsP2sUbDfZ49mZL1hOJNB2fFsox-4TZlV8ZTuJ2rgamoJ04gM61PM8aA8j3UWk2JUBJftpu15T1CZUEi_JyK287ukGjYA-dtd58RsuXRfDS_MONbwTgWDU3kbcxsj7cPBeDClW-rT5Vb0C9zFdEZBfDDM';
-
-  @override
-  Widget build(BuildContext context) {
-    final top = MediaQuery.paddingOf(context).top;
-    return Container(
-      height: top + 64,
-      padding: EdgeInsets.fromLTRB(20, top + 12, 20, 12),
-      decoration: BoxDecoration(
-        color: const Color(0xCC121212),
-        border: Border(
-          bottom: BorderSide(color: Colors.white.withValues(alpha: 0.10)),
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            height: 32,
-            width: 32,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: kPerfPrimary.withValues(alpha: 0.30)),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Image.network(
-              _kAvatarUrl,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => Container(
-                color: Colors.white.withValues(alpha: 0.06),
-                child: const Icon(Icons.person, size: 18),
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            'PERFORMANCE',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: const Color(0xFFA3E635),
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -0.5,
-                  fontStyle: FontStyle.italic,
-                ),
-          ),
-          const Spacer(),
-          IconButton(
-            onPressed: () {},
-            icon: Icon(Icons.notifications_none,
-                color: Colors.white.withValues(alpha: 0.6)),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _GlassCard extends StatelessWidget {
-  const _GlassCard({
-    required this.child,
-    this.padding = const EdgeInsets.all(16),
-    this.tint,
-    this.borderColor,
-  });
-
-  final Widget child;
-  final EdgeInsets padding;
-  final Color? tint;
-  final Color? borderColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: (tint ?? Colors.white.withValues(alpha: 0.05)),
-            border: Border.all(
-              color: (borderColor ?? Colors.white.withValues(alpha: 0.10)),
-            ),
-          ),
-          child: Padding(padding: padding, child: child),
-        ),
       ),
     );
   }
@@ -733,8 +711,9 @@ class _ActionItemCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: 160,
-      child: _GlassCard(
+      child: GlassCard(
         padding: const EdgeInsets.all(16),
+        borderRadius: 16,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

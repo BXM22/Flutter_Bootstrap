@@ -12,6 +12,8 @@ class GlassCard extends StatelessWidget {
     this.borderRadius = 12,
     this.leftAccent = false,
     this.gradient = true,
+    this.tint,
+    this.borderColor,
   });
 
   final Widget child;
@@ -19,6 +21,8 @@ class GlassCard extends StatelessWidget {
   final double borderRadius;
   final bool leftAccent;
   final bool gradient;
+  final Color? tint;
+  final Color? borderColor;
 
   @override
   Widget build(BuildContext context) {
@@ -29,9 +33,11 @@ class GlassCard extends StatelessWidget {
         child: Container(
           padding: padding,
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.05),
+            color: tint ?? Colors.white.withValues(alpha: 0.05),
             borderRadius: BorderRadius.circular(borderRadius),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+            border: Border.all(
+              color: borderColor ?? Colors.white.withValues(alpha: 0.1),
+            ),
             gradient: gradient && !leftAccent
                 ? const LinearGradient(
                     begin: Alignment.topCenter,

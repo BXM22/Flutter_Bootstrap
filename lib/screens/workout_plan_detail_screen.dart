@@ -9,6 +9,7 @@ import '../models/workout_plan.dart';
 import '../providers/workout_provider.dart';
 import '../providers/workout_session_provider.dart';
 import '../theme/app_theme.dart';
+import '../widgets/glass_card.dart';
 
 /// Full readout of a [WorkoutPlan] with a primary action to load the session.
 class WorkoutPlanDetailScreen extends ConsumerWidget {
@@ -113,120 +114,109 @@ class _PlanExerciseCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.05),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-          ),
-          child: Column(
+    return GlassCard(
+      borderRadius: 12,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    exercise.leadingSymbol,
-                    style: const TextStyle(fontSize: 20),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      exercise.cardHeading,
-                      style: GoogleFonts.inter(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w600,
-                        color: kPerfOnSurface,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
               Text(
-                exercise.logName,
-                style: GoogleFonts.inter(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: kPerfOnSurfaceVariant,
+                exercise.leadingSymbol,
+                style: const TextStyle(fontSize: 20),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  exercise.cardHeading,
+                  style: GoogleFonts.inter(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
+                    color: kPerfOnSurface,
+                  ),
                 ),
               ),
-              const SizedBox(height: 6),
-              Text(
-                exercise.prescription,
-                style: GoogleFonts.inter(
-                  fontSize: 14,
-                  color: kPerfOnSurface,
-                ),
-              ),
-              if (exercise.focusLines.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Text(
-                  'Focus:',
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1,
-                    color: kPerfOnSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                for (final line in exercise.focusLines)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '• ',
-                          style: GoogleFonts.inter(color: kPerfPrimary),
-                        ),
-                        Expanded(
-                          child: Text(
-                            line,
-                            style: GoogleFonts.inter(
-                              fontSize: 14,
-                              height: 1.4,
-                              color: kPerfOnSurface,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-              if (exercise.movementCue != null) ...[
-                const SizedBox(height: 10),
-                Text(
-                  exercise.movementCue!,
-                  style: GoogleFonts.inter(
-                    fontSize: 13,
-                    height: 1.4,
-                    color: kPerfOnSurfaceVariant,
-                    fontStyle: FontStyle.italic,
-                  ),
-                ),
-              ],
-              if (exercise.optionalHint != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  'Optional: ${exercise.optionalHint!}',
-                  style: GoogleFonts.inter(
-                    fontSize: 13,
-                    height: 1.4,
-                    color: kPerfOnSurfaceVariant,
-                  ),
-                ),
-              ],
             ],
           ),
-        ),
+          const SizedBox(height: 8),
+          Text(
+            exercise.logName,
+            style: GoogleFonts.inter(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: kPerfOnSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            exercise.prescription,
+            style: GoogleFonts.inter(
+              fontSize: 14,
+              color: kPerfOnSurface,
+            ),
+          ),
+          if (exercise.focusLines.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              'Focus:',
+              style: GoogleFonts.inter(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1,
+                color: kPerfOnSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 6),
+            for (final line in exercise.focusLines)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '• ',
+                      style: GoogleFonts.inter(color: kPerfPrimary),
+                    ),
+                    Expanded(
+                      child: Text(
+                        line,
+                        style: GoogleFonts.inter(
+                          fontSize: 14,
+                          height: 1.4,
+                          color: kPerfOnSurface,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+          if (exercise.movementCue != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              exercise.movementCue!,
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                height: 1.4,
+                color: kPerfOnSurfaceVariant,
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+          ],
+          if (exercise.optionalHint != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Optional: ${exercise.optionalHint!}',
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                height: 1.4,
+                color: kPerfOnSurfaceVariant,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
