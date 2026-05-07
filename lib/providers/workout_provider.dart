@@ -6,6 +6,26 @@ import '../models/workout.dart';
 import '../repositories/workout_repository.dart';
 import '../services/firestore_service.dart';
 
+class LocalWorkoutsNotifier extends StateNotifier<List<Workout>> {
+  LocalWorkoutsNotifier() : super(const []);
+
+  void upsert(Workout w) {
+    final next = [...state];
+    final i = next.indexWhere((x) => x.id == w.id);
+    if (i >= 0) {
+      next[i] = w;
+    } else {
+      next.add(w);
+    }
+    next.sort((a, b) => b.date.compareTo(a.date));
+    state = next;
+  }
+
+  void removeById(String id) {
+    state = state.where((w) => w.id != id).toList(growable: false);
+  }
+}
+
 final firestoreProvider = Provider<FirebaseFirestore>(
   (ref) => FirebaseFirestore.instance,
 );
@@ -26,6 +46,11 @@ final workoutRepositoryProvider = Provider<WorkoutRepository>(
     ref.watch(firestoreServiceProvider),
     ref.watch(authProvider),
   ),
+);
+
+final localWorkoutsProvider =
+    StateNotifierProvider<LocalWorkoutsNotifier, List<Workout>>(
+  (ref) => LocalWorkoutsNotifier(),
 );
 
 final workoutsStreamProvider = StreamProvider<List<Workout>>((ref) {

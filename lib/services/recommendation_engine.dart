@@ -1,3 +1,4 @@
+import '../models/exercise.dart';
 import '../models/muscle_group.dart';
 import '../models/workout.dart';
 import 'fatigue_engine.dart';
@@ -144,6 +145,46 @@ class ProgressionEngine {
     if (next > cap) next = cap;
     if (next < minWeight) next = minWeight;
     return _roundToPlate(next);
+  }
+
+  /// Max weight on completed sets for this exercise in the most recent
+  /// completed workout that included it. Null if no history.
+  double? previousMaxKg(String exerciseName, List<Workout> history) {
+    return lastMainWorkingWeight(exerciseName, history);
+  }
+
+  /// Sum of volume (kg × reps) on completed sets for this exercise in the
+  /// most recent completed workout that included it.
+  double? previousSessionVolumeKg(String exerciseName, List<Workout> history) {
+    final ex = _lastCompletedExerciseMatch(exerciseName, history);
+    if (ex == null) return null;
+    var vol = 0.0;
+    for (final s in ex.sets.where((s) => s.completed)) {
+      vol += s.volume;
+    }
+    return vol > 0 ? vol : null;
+  }
+
+  Exercise? _lastCompletedExerciseMatch(
+    String exerciseName,
+    List<Workout> history,
+  ) {
+    final matches = <Workout>[];
+    for (final w in history) {
+      if (!w.completed) continue;
+      for (final ex in w.exercises) {
+        if (ex.name.toLowerCase() == exerciseName.toLowerCase()) {
+          matches.add(w);
+          break;
+        }
+      }
+    }
+    matches.sort((a, b) => b.date.compareTo(a.date));
+    if (matches.isEmpty) return null;
+    final last = matches.first;
+    return last.exercises.firstWhere(
+      (e) => e.name.toLowerCase() == exerciseName.toLowerCase(),
+    );
   }
 
   double _roundToPlate(double w) {

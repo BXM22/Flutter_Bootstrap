@@ -34,6 +34,24 @@ An adaptive workout log that tracks sessions, estimates recovery/fatigue, and su
   - `firebase_auth` (anonymous sign-in)
 - **Charts**: `fl_chart`
 
+## Firebase integration (how the app uses the database)
+
+At runtime the app uses **Firebase Auth + Cloud Firestore** to persist workouts and simple profile data.
+
+- **Initialization + offline cache**: `lib/main.dart` initializes Firebase and enables Firestore offline persistence (`persistenceEnabled: true`).
+- **Authentication**: `lib/main.dart` attempts `FirebaseAuth.instance.signInAnonymously()` on startup so every user has a `uid`. If Anonymous auth isn’t enabled yet, the app logs the error and continues (you’ll just see empty data / failed writes).
+- **Read path (live updates)**:
+  - UI watches `workoutsStreamProvider` (`lib/providers/workout_provider.dart`)
+  - which calls `WorkoutRepository.watchWorkouts()` (`lib/repositories/workout_repository.dart`)
+  - which subscribes to `FirestoreService.workoutsStream(uid)` (`lib/services/firestore_service.dart`)
+  - Firestore query: `users/{uid}/workouts` ordered by `date` descending.
+- **Write path (draft autosave + finish)**:
+  - `workoutSessionProvider` (`lib/providers/workout_session_provider.dart`) debounces and calls `repo.saveWorkout(...)` while you edit a session (draft autosave).
+  - When you tap **Finish**, it saves a completed workout and clears the session.
+- **Profile/streak**:
+  - Streak reads/writes are stored under `users/{uid}/profile/settings` via `getProfile()` / `updateProfile()` and updated after completing a workout.
+- **Serialization**: `FirestoreService` converts `date` / `completedAt` to Firestore `Timestamp` on write and back to `DateTime` on read.
+
 ## Data model (high level)
 
 The app stores per-user data in Firestore using this shape:

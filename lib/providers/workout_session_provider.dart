@@ -6,8 +6,14 @@ import 'package:uuid/uuid.dart';
 import '../models/exercise.dart';
 import '../models/muscle_group.dart';
 import '../models/workout.dart';
+import '../models/workout_plan.dart';
 import '../models/workout_set.dart';
-import 'workout_provider.dart' show streakCountProvider, streakUpdaterProvider, workoutRepositoryProvider;
+import 'workout_provider.dart'
+    show
+        localWorkoutsProvider,
+        streakCountProvider,
+        streakUpdaterProvider,
+        workoutRepositoryProvider;
 
 const _uuid = Uuid();
 
@@ -22,6 +28,18 @@ class WorkoutSessionNotifier extends Notifier<Workout?> {
       id: _uuid.v4(),
       date: DateTime.now(),
       exercises: const [],
+      completed: false,
+    );
+    _schedulePersist();
+  }
+
+  void beginFromPlan(WorkoutPlan plan) {
+    final exercises =
+        plan.flatExercises.map((e) => e.toExercise()).toList(growable: false);
+    state = Workout(
+      id: _uuid.v4(),
+      date: DateTime.now(),
+      exercises: exercises,
       completed: false,
     );
     _schedulePersist();
@@ -104,7 +122,13 @@ class WorkoutSessionNotifier extends Notifier<Workout?> {
     );
     state = done;
     final repo = ref.read(workoutRepositoryProvider);
-    await repo.saveWorkout(done);
+    try {
+      await repo.saveWorkout(done);
+    } catch (_) {
+      // Firebase can be unavailable (auth not enabled, offline, rules).
+      // We still keep the session locally so UI stays functional.
+    }
+    ref.read(localWorkoutsProvider.notifier).upsert(done);
     try {
       await ref.read(streakUpdaterProvider)(done.date);
       ref.invalidate(streakCountProvider);
@@ -130,6 +154,7 @@ class WorkoutSessionNotifier extends Notifier<Workout?> {
       } catch (_) {
         // Ignore persistence errors (e.g., auth not enabled yet).
       }
+      ref.read(localWorkoutsProvider.notifier).upsert(current);
     });
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -13,11 +15,40 @@ class WorkoutRepository {
   String? get _uid => _auth.currentUser?.uid ?? _service.uid;
 
   Stream<List<Workout>> watchWorkouts() {
-    final uid = _uid;
-    if (uid == null) {
-      return Stream.value(const []);
+    // Don't snapshot `_uid` once: auth can become available after app boot
+    // (e.g., anonymous auth delayed, user signs in later, etc.).
+    final controller = StreamController<List<Workout>>(sync: true);
+    StreamSubscription<List<Workout>>? workoutsSub;
+    StreamSubscription<User?>? authSub;
+
+    void setWorkoutStream(String? uid) {
+      workoutsSub?.cancel();
+      workoutsSub = null;
+      if (uid == null) {
+        controller.add(const []);
+        return;
+      }
+      workoutsSub = _service.workoutsStream(uid).listen(
+        controller.add,
+        onError: controller.addError,
+      );
     }
-    return _service.workoutsStream(uid);
+
+    controller.onListen = () {
+      setWorkoutStream(_uid);
+      authSub = _auth.authStateChanges().listen(
+        (user) => setWorkoutStream(user?.uid),
+        onError: controller.addError,
+      );
+    };
+
+    controller.onCancel = () async {
+      await authSub?.cancel();
+      await workoutsSub?.cancel();
+      await controller.close();
+    };
+
+    return controller.stream;
   }
 
   Future<void> saveWorkout(Workout workout) async {

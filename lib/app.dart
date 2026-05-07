@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'providers/workout_provider.dart';
 import 'screens/home_screen.dart';
 import 'screens/recovery_screen.dart';
+import 'screens/sessions_screen.dart';
 import 'screens/stats_screen.dart';
 import 'screens/workout_screen.dart';
 import 'theme/app_theme.dart';
@@ -27,6 +28,7 @@ class WorkoutTrackerApp extends ConsumerWidget {
             WorkoutScreen(),
             StatsScreen(),
             RecoveryScreen(),
+            SessionsScreen(),
           ],
         ),
         bottomNavigationBar: NavigationBar(
@@ -54,6 +56,11 @@ class WorkoutTrackerApp extends ConsumerWidget {
               icon: Icon(Icons.spa_outlined),
               selectedIcon: Icon(Icons.spa),
               label: 'Recovery',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.bookmark_outline),
+              selectedIcon: Icon(Icons.bookmark),
+              label: 'Sessions',
             ),
           ],
         ),
